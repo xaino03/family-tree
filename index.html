@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Family Tree Builder</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <h1>Family Tree Builder</h1>
+
+  <h3>Add Member</h3>
+  <form id="memberForm">
+    <input type="text" id="name" placeholder="Name" required>
+
+    <select id="gender">
+      <option value="male">Male</option>
+      <option value="female">Female</option>
+    </select>
+
+    <input type="date" id="dob">
+
+    <select id="father">
+      <option value="">Select Father</option>
+    </select>
+
+    <select id="mother">
+      <option value="">Select Mother</option>
+    </select>
+
+    <button type="submit">Add</button>
+  </form>
+
+  <h3>Family Tree</h3>
+  <div id="tree"></div>
+
+  <h3>Member Details</h3>
+  <div id="details"></div>
+
+  <script src="script.js"></script>
+</body>
+</html>
