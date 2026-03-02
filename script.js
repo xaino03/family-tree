@@ -1,141 +1,163 @@
-document.addEventListener("DOMContentLoaded", function () {
+let members = JSON.parse(localStorage.getItem("familyTree")) || [];
+let editingId = null;
 
-let members = []
-let editingId = null
-
-const form = document.getElementById("memberForm")
-const treeDiv = document.getElementById("tree")
-const detailsDiv = document.getElementById("details")
-const fatherSelect = document.getElementById("father")
-const motherSelect = document.getElementById("mother")
-
-// Load from localStorage
-const saved = localStorage.getItem("family")
-if (saved) {
-  members = JSON.parse(saved)
-}
-render()
-
-form.addEventListener("submit", function (e) {
-  e.preventDefault()
-
-  const memberData = {
-    id: editingId ? editingId : Date.now().toString(),
-    name: document.getElementById("name").value,
-    gender: document.getElementById("gender").value,
-    dob: document.getElementById("dob").value,
-    fatherId: fatherSelect.value || null,
-    motherId: motherSelect.value || null
-  }
-
-  if (editingId) {
-    members = members.map(m => m.id === editingId ? memberData : m)
-    editingId = null
-  } else {
-    members.push(memberData)
-  }
-
-  save()
-  form.reset()
-  render()
-})
+const form = document.getElementById("memberForm");
+const tree = document.getElementById("tree");
+const details = document.getElementById("details");
+const fatherSelect = document.getElementById("father");
+const motherSelect = document.getElementById("mother");
 
 function save() {
-  localStorage.setItem("family", JSON.stringify(members))
+  localStorage.setItem("familyTree", JSON.stringify(members));
 }
 
-function render() {
-  updateParentOptions()
-  renderTree()
+function updateParentDropdowns() {
+  fatherSelect.innerHTML = '<option value="">Select Father</option>';
+  motherSelect.innerHTML = '<option value="">Select Mother</option>';
+
+  members.forEach(member => {
+    if (member.gender === "Male") {
+      fatherSelect.innerHTML += `<option value="${member.id}">${member.name}</option>`;
+    }
+    if (member.gender === "Female") {
+      motherSelect.innerHTML += `<option value="${member.id}">${member.name}</option>`;
+    }
+  });
 }
 
-function updateParentOptions() {
-  fatherSelect.innerHTML = '<option value="">Select Father</option>'
-  motherSelect.innerHTML = '<option value="">Select Mother</option>'
+form.addEventListener("submit", function(e) {
+  e.preventDefault();
 
-  members.forEach(m => {
-    fatherSelect.innerHTML += `<option value="${m.id}">${m.name}</option>`
-    motherSelect.innerHTML += `<option value="${m.id}">${m.name}</option>`
-  })
-}
+  const name = document.getElementById("name").value.trim();
+  const gender = document.getElementById("gender").value;
+  const dob = document.getElementById("dob").value;
+  const fatherId = fatherSelect.value || null;
+  const motherId = motherSelect.value || null;
 
-function renderTree() {
-  treeDiv.innerHTML = ""
-
-  const roots = members.filter(m => !m.fatherId && !m.motherId)
-
-  roots.forEach(root => {
-    displayMember(root, 0)
-  })
-}
-
-function displayMember(member, level) {
-  const div = document.createElement("div")
-  div.className = "member"
-  div.style.marginLeft = level * 20 + "px"
-  div.innerText = member.name
-
-  div.onclick = function () {
-    showDetails(member)
+  if (editingId) {
+    const member = members.find(m => m.id === editingId);
+    member.name = name;
+    member.gender = gender;
+    member.dob = dob;
+    member.fatherId = fatherId;
+    member.motherId = motherId;
+    editingId = null;
+  } else {
+    members.push({
+      id: Date.now().toString(),
+      name,
+      gender,
+      dob,
+      fatherId,
+      motherId
+    });
   }
 
-  treeDiv.appendChild(div)
+  save();
+  form.reset();
+  render();
+});
 
-  const children = members.filter(
-    m => m.fatherId === member.id || m.motherId === member.id
-  )
+function render() {
+  tree.innerHTML = "";
 
-  children.forEach(child => displayMember(child, level + 1))
+  const roots = members.filter(m => !m.fatherId && !m.motherId);
+
+  roots.forEach(root => {
+    tree.appendChild(createNode(root));
+  });
+
+  updateParentDropdowns();
 }
 
-function showDetails(member) {
-  const father = members.find(m => m.id === member.fatherId)
-  const mother = members.find(m => m.id === member.motherId)
+function createNode(member) {
+  const li = document.createElement("li");
 
-  const children = members.filter(
-    m => m.fatherId === member.id || m.motherId === member.id
-  )
+  const nameSpan = document.createElement("span");
+  nameSpan.textContent = member.name;
+  nameSpan.className = "member-name";
+  nameSpan.onclick = () => showDetails(member.id);
+  li.appendChild(nameSpan);
 
-  detailsDiv.innerHTML = `
+  const editBtn = document.createElement("button");
+  editBtn.textContent = "Edit";
+  editBtn.onclick = () => editMember(member.id);
+  li.appendChild(editBtn);
+
+  const deleteBtn = document.createElement("button");
+  deleteBtn.textContent = "Delete";
+  deleteBtn.onclick = () => deleteMember(member.id);
+  li.appendChild(deleteBtn);
+
+  const children = members.filter(m =>
+    m.fatherId === member.id || m.motherId === member.id
+  );
+
+  if (children.length > 0) {
+    const ul = document.createElement("ul");
+    children.forEach(child => {
+      ul.appendChild(createNode(child));
+    });
+    li.appendChild(ul);
+  }
+
+  return li;
+}
+
+function showDetails(id) {
+  const member = members.find(m => m.id === id);
+  if (!member) return;
+
+  const father = members.find(m => m.id === member.fatherId);
+  const mother = members.find(m => m.id === member.motherId);
+
+  const children = members.filter(m =>
+    m.fatherId === id || m.motherId === id
+  );
+
+  const siblings = members.filter(m =>
+    m.id !== id &&
+    (
+      (member.fatherId && m.fatherId === member.fatherId) ||
+      (member.motherId && m.motherId === member.motherId)
+    )
+  );
+
+  details.innerHTML = `
     <p><strong>Name:</strong> ${member.name}</p>
     <p><strong>Gender:</strong> ${member.gender}</p>
     <p><strong>DOB:</strong> ${member.dob || "N/A"}</p>
     <p><strong>Father:</strong> ${father ? father.name : "N/A"}</p>
     <p><strong>Mother:</strong> ${mother ? mother.name : "N/A"}</p>
-    <p><strong>Children:</strong> ${
-      children.length ? children.map(c => c.name).join(", ") : "None"
-    }</p>
-
-    <button onclick="editMember('${member.id}')">Edit</button>
-    <button onclick="deleteMember('${member.id}')">Delete</button>
-  `
+    <p><strong>Children:</strong> ${children.length ? children.map(c => c.name).join(", ") : "None"}</p>
+    <p><strong>Siblings:</strong> ${siblings.length ? siblings.map(s => s.name).join(", ") : "None"}</p>
+  `;
 }
 
-window.editMember = function(id) {
-  const member = members.find(m => m.id === id)
+function editMember(id) {
+  const member = members.find(m => m.id === id);
+  if (!member) return;
 
-  document.getElementById("name").value = member.name
-  document.getElementById("gender").value = member.gender
-  document.getElementById("dob").value = member.dob
-  fatherSelect.value = member.fatherId || ""
-  motherSelect.value = member.motherId || ""
+  document.getElementById("name").value = member.name;
+  document.getElementById("gender").value = member.gender;
+  document.getElementById("dob").value = member.dob;
+  fatherSelect.value = member.fatherId || "";
+  motherSelect.value = member.motherId || "";
 
-  editingId = id
+  editingId = id;
 }
 
-window.deleteMember = function(id) {
-  members = members.filter(m => m.id !== id)
+function deleteMember(id) {
+  members = members.filter(m => m.id !== id);
 
-  // Remove parent references from children
-  members = members.map(m => ({
-    ...m,
-    fatherId: m.fatherId === id ? null : m.fatherId,
-    motherId: m.motherId === id ? null : m.motherId
-  }))
+  members.forEach(m => {
+    if (m.fatherId === id) m.fatherId = null;
+    if (m.motherId === id) m.motherId = null;
+  });
 
-  save()
-  render()
-  detailsDiv.innerHTML = ""
+  save();
+  render();
+  details.innerHTML = "Click a member to view details";
 }
 
-})
+render();
